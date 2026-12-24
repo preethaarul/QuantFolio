@@ -11,11 +11,39 @@ from app.models.user import User
 import requests
 from app.config import settings
 from datetime import datetime
+from app.services.genetic_optimizer import GeneticPortfolioOptimizer
+from app.services.expert_system import evaluate_portfolio
+from app.services.utility_agent import UtilityPortfolioAgent
+from typing import Literal
 
 
 yf.set_tz_cache_location("/tmp/yfinance_cache")
 
 router = APIRouter()
+
+
+def verify_portfolio_ownership(
+    portfolio_id: int,
+    db: Session,
+    current_user: User
+):
+    """
+    Verify that the authenticated user owns
+    the requested portfolio.
+    """
+
+    portfolio = db.query(Portfolio).filter(
+        Portfolio.id == portfolio_id,
+        Portfolio.user_id == current_user.id
+    ).first()
+
+    if not portfolio:
+        raise HTTPException(
+            status_code=404,
+            detail="Portfolio not found"
+        )
+
+    return portfolio
 
 # --- Dynamic Sector Mapping with Cache ---
 # We use a simple in-memory cache to avoid redundant and slow API calls.
@@ -149,6 +177,17 @@ def get_risk_metrics(
         # Sector concentration risk
         max_sector_pct = max(sector_pct.values()) if sector_pct else 0
         sector_concentrated = max_sector_pct > 40
+                # AI Expert System — Forward Chaining
+        try:
+            expert_system = evaluate_portfolio(
+                sharpe=sharpe,
+                volatility=volatility,
+                diversification=diversification,
+                sector_allocation=sector_pct
+            )
+        except Exception:
+            traceback.print_exc()
+            expert_system = None
 
         return {
             "sharpe_ratio": sharpe,
@@ -160,6 +199,7 @@ def get_risk_metrics(
             "holdings_count": len(holdings),
             "sector_allocation": sector_pct,
             "sector_concentrated": sector_concentrated,
+            "expert_system": expert_system,
             "interpretation": {
                 "sharpe": "Good" if sharpe > 1 else "Average" if sharpe > 0 else "Poor",
                 "volatility": "Low" if volatility < 15 else "Moderate" if volatility < 25 else "High",
@@ -167,8 +207,13 @@ def get_risk_metrics(
                 "beta": "Defensive" if beta < 0.8 else "Market-neutral" if beta < 1.2 else "Aggressive"
             }
         }
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Risk calculation failed: {str(e)}")
+    except Exception:
+        traceback.print_exc()
+
+        raise HTTPException(
+            status_code=500,
+            detail="Risk calculation failed. Please try again."
+        )
 
 
 @router.post("/prices")
@@ -263,8 +308,13 @@ def get_news_sentiment(ticker: str):
             "positive_signals": positive_count,
             "negative_signals": negative_count
         }
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception:
+        print("Market news request failed")
+
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to retrieve market news"
+        )
 
 
 @router.post("/whatif/{portfolio_id}")
@@ -274,21 +324,87 @@ def whatif_simulation(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    holdings = db.query(Holding).filter(Holding.portfolio_id == portfolio_id).all()
+    verify_portfolio_ownership(
+        portfolio_id, db, current_user
+    )
+
+    holdings = db.query(Holding).filter(
+        Holding.portfolio_id == portfolio_id
+    ).all()
     if not holdings:
         raise HTTPException(status_code=400, detail="No holdings found")
 
-    total = sum(h.quantity * h.buy_price for h in holdings)
-    current = {h.ticker: round(h.quantity * h.buy_price / total * 100, 1) for h in holdings}
+    # Calculate and validate total portfolio value
+    total = sum(
+        h.quantity * h.buy_price
+        for h in holdings
+    )
+
+    if not np.isfinite(total) or total <= 0:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid portfolio value"
+        )
+
+    current = {
+        h.ticker: round(
+            h.quantity * h.buy_price / total * 100,
+            1
+        )
+        for h in holdings
+    }
 
     new_alloc = current.copy()
-    for ticker, change in adjustments.items():
-        if ticker in new_alloc:
-            new_alloc[ticker] = max(0, new_alloc[ticker] + change)
 
+    # Validate requested allocation changes
+    for ticker, change in adjustments.items():
+
+        if (
+            isinstance(change, bool)
+            or not isinstance(change, (int, float))
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid allocation adjustment for {ticker}"
+            )
+
+        try:
+            change = float(change)
+        except (ValueError, TypeError, OverflowError):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid allocation adjustment for {ticker}"
+            )
+
+        if not np.isfinite(change):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid allocation adjustment for {ticker}"
+            )
+
+        if ticker in new_alloc:
+            new_alloc[ticker] = max(
+                0,
+                new_alloc[ticker] + change
+            )
+
+    # Ensure the simulated allocation is valid
     total_pct = sum(new_alloc.values())
-    if total_pct > 0:
-        new_alloc = {k: round(v / total_pct * 100, 1) for k, v in new_alloc.items()}
+
+    if not np.isfinite(total_pct) or total_pct <= 0:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "At least one stock must have "
+                "a positive allocation"
+            )
+        )
+
+    # Normalize allocation percentages
+    new_alloc = {
+        k: round(v / total_pct * 100, 1)
+        for k, v in new_alloc.items()
+    }
 
     try:
         tickers = [h.ticker + ".NS" for h in holdings]
@@ -321,16 +437,56 @@ def whatif_simulation(
         current_weights_aligned = current_weights[valid_indices]
         new_weights_aligned = new_weights[valid_indices]
 
+        # Validate aligned portfolio weights
+        current_sum = current_weights_aligned.sum()
+        new_sum = new_weights_aligned.sum()
+
+        if (
+            not np.isfinite(current_sum)
+            or not np.isfinite(new_sum)
+            or current_sum <= 0
+            or new_sum <= 0
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid allocation after market data alignment"
+            )
+
         # Normalize weights to sum to 1
-        if current_weights_aligned.sum() > 0:
-            current_weights_aligned = current_weights_aligned / current_weights_aligned.sum()
-        if new_weights_aligned.sum() > 0:
-            new_weights_aligned = new_weights_aligned / new_weights_aligned.sum()
+        current_weights_aligned = (
+            current_weights_aligned / current_sum
+        )
+
+        new_weights_aligned = (
+            new_weights_aligned / new_sum
+        )
 
         valid_returns = returns[valid_tickers].values
 
-        current_port_returns = valid_returns @ current_weights_aligned
-        new_port_returns = valid_returns @ new_weights_aligned
+        current_port_returns = (
+            valid_returns @ current_weights_aligned
+        )
+
+        new_port_returns = (
+            valid_returns @ new_weights_aligned
+        )
+
+        # Prevent undefined Sharpe ratios
+        if (
+            len(current_port_returns) < 2
+            or len(new_port_returns) < 2
+            or not np.isfinite(current_port_returns).all()
+            or not np.isfinite(new_port_returns).all()
+            or np.std(current_port_returns) <= 1e-10
+            or np.std(new_port_returns) <= 1e-10
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "Insufficient or invalid historical data "
+                    "to calculate simulation metrics"
+                )
+            )
 
         risk_free = 0.06 / 252
 
@@ -359,9 +515,526 @@ def whatif_simulation(
         }
     except HTTPException:
         raise
-    except Exception as e:
+    except Exception:
         traceback.print_exc()
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Unable to calculate portfolio simulation")
+
+
+# --- Genetic Algorithm Portfolio Optimisation ---
+# ==========================================================
+# SHARED PORTFOLIO DATA PREPARATION
+# ==========================================================
+
+def _prepare_portfolio_optimizer(
+    portfolio_id: int,
+    db: Session,
+    current_user: User
+):
+
+    """
+    Prepare validated historical returns and market-value
+    weights for portfolio simulation.
+
+    Shared by the Genetic Algorithm and utility agent.
+    """
+
+    # 1. Verify portfolio ownership
+
+    portfolio = db.query(Portfolio).filter(
+
+        Portfolio.id == portfolio_id,
+
+        Portfolio.user_id == current_user.id
+
+    ).first()
+
+    if not portfolio:
+
+        raise HTTPException(
+
+            status_code=404,
+
+            detail="Portfolio not found"
+
+        )
+
+    # 2. Retrieve and aggregate holdings
+
+    holdings = db.query(Holding).filter(
+
+        Holding.portfolio_id == portfolio_id
+
+    ).all()
+
+    quantities = {}
+
+    for holding in holdings:
+
+        symbol = holding.ticker.strip().upper()
+
+        if not symbol.endswith((".NS", ".BO")):
+
+            symbol += ".NS"
+
+        quantities[symbol] = (
+
+            quantities.get(symbol, 0)
+
+            + float(holding.quantity)
+
+        )
+
+    quantities = {
+
+        ticker: quantity
+
+        for ticker, quantity in quantities.items()
+
+        if quantity > 0
+
+    }
+
+    tickers = list(quantities.keys())
+
+    if len(tickers) < 2:
+
+        raise HTTPException(
+
+            status_code=400,
+
+            detail=(
+
+                "At least two distinct stocks are required "
+
+                "for portfolio optimisation."
+
+            )
+
+        )
+
+    # 3. Download historical adjusted close prices
+
+    downloaded = yf.download(
+
+        tickers,
+
+        period="1y",
+
+        auto_adjust=True,
+
+        progress=False
+
+    )
+
+    if downloaded.empty:
+
+        raise HTTPException(
+
+            status_code=503,
+
+            detail="Historical market data unavailable"
+
+        )
+
+    data = downloaded["Close"]
+
+    if isinstance(data, pd.Series):
+
+        data = data.to_frame()
+
+    missing = [
+
+        ticker
+
+        for ticker in tickers
+
+        if ticker not in data.columns
+
+    ]
+
+    if missing:
+
+        raise HTTPException(
+
+            status_code=503,
+
+            detail=(
+
+                "Historical data unavailable for: "
+
+                + ", ".join(missing)
+
+            )
+
+        )
+
+    # Preserve exact ticker order.
+
+    data = data.reindex(columns=tickers)
+
+    data = data.sort_index()
+
+    data = data.replace(
+
+        [np.inf, -np.inf],
+
+        np.nan
+
+    ).dropna()
+
+    data = data[(data > 0).all(axis=1)]
+
+    if len(data) < 31:
+
+        raise HTTPException(
+
+            status_code=400,
+
+            detail="Insufficient aligned price history"
+
+        )
+
+    returns = data.pct_change(
+
+        fill_method=None
+
+    ).dropna()
+
+    # 4. Calculate market-value portfolio weights
+
+    latest_prices = data.iloc[-1]
+
+    holding_values = np.array([
+
+        quantities[ticker]
+        * float(latest_prices[ticker])
+
+        for ticker in tickers
+
+    ], dtype=float)
+
+    total_value = holding_values.sum()
+
+    if (
+
+        not np.isfinite(holding_values).all()
+
+        or total_value <= 0
+
+    ):
+
+        raise HTTPException(
+
+            status_code=400,
+
+            detail="Invalid portfolio value"
+
+        )
+
+    current_weights = (
+
+        holding_values / total_value
+
+    )
+
+    # 5. Initialise the existing Genetic Algorithm
+
+    optimizer = GeneticPortfolioOptimizer(
+
+        returns=returns.to_numpy(),
+
+        current_weights=current_weights,
+
+        population_size=50,
+
+        generations=100,
+
+        mutation_rate=0.10,
+
+        risk_free_rate=0.06,
+
+        seed=42
+
+    )
+
+    return optimizer, tickers, returns, data
+
+@router.post("/optimize/{portfolio_id}")
+def optimize_portfolio(
+    portfolio_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    try:
+        optimizer, tickers, returns, data = (
+            _prepare_portfolio_optimizer(
+                portfolio_id=portfolio_id,
+                db=db,
+                current_user=current_user
+            )
+        )
+        result = optimizer.optimize()
+
+        # Remove NSE suffix for display
+        labels = [
+            ticker.removesuffix(".NS")
+            for ticker in tickers
+        ]
+
+        current = result["current_metrics"]
+        optimized = result["optimized_metrics"]
+
+        current_sharpe = current["sharpe"]
+        new_sharpe = optimized["sharpe"]
+
+        # 6. Return the simulated optimisation results
+        return {
+            "algorithm": "Genetic Algorithm",
+
+            "portfolio_id": portfolio_id,
+
+            "current_allocation": {
+                ticker: round(weight * 100, 2)
+                for ticker, weight in zip(
+                    labels,
+                    result["current_weights"]
+                )
+            },
+
+            "optimized_allocation": {
+                ticker: round(weight * 100, 2)
+                for ticker, weight in zip(
+                    labels,
+                    result["optimized_weights"]
+                )
+            },
+
+            "current_sharpe": (
+                round(current_sharpe, 4)
+                if current_sharpe is not None
+                else None
+            ),
+
+            "new_sharpe": (
+                round(new_sharpe, 4)
+                if new_sharpe is not None
+                else None
+            ),
+
+            "current_volatility": round(
+                current["volatility"], 2
+            ),
+
+            "new_volatility": round(
+                optimized["volatility"], 2
+            ),
+
+            "sharpe_change": (
+                round(new_sharpe - current_sharpe, 4)
+                if current_sharpe is not None
+                and new_sharpe is not None
+                else None
+            ),
+
+            "volatility_change": round(
+                optimized["volatility"]
+                - current["volatility"],
+                2
+            ),
+
+            "current_annual_return": round(
+                current["annual_return"], 2
+            ),
+
+            "new_annual_return": round(
+                optimized["annual_return"], 2
+            ),
+
+            "equal_weight_metrics":
+                result["equal_weight_metrics"],
+
+            "convergence": result["convergence"],
+
+            "population_size":
+                result["population_size"],
+
+            "generations":
+                result["generations"],
+
+            "mutation_rate":
+                result["mutation_rate"],
+
+            "risk_free_rate":
+                result["risk_free_rate"],
+
+            "observations": len(returns),
+
+            "data_as_of": data.index[-1].strftime(
+                "%Y-%m-%d"
+            ),
+
+            "simulation_only": True,
+
+            "message": (
+                "Genetic Algorithm optimisation completed "
+                "using historical market data."
+            )
+        }
+
+    except HTTPException:
+        raise
+
+    except ValueError as e:
+        raise HTTPException(
+            status_code=400,
+            detail=str(e)
+        )
+
+    except Exception:
+        traceback.print_exc()
+
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Portfolio optimisation failed. "
+                "Please check market data availability."
+            )
+        )   
+# ==========================================================
+# UTILITY-BASED INTELLIGENT PORTFOLIO AGENT
+# ==========================================================
+
+@router.post("/decision/{portfolio_id}")
+def portfolio_decision(
+
+    portfolio_id: int,
+
+    profile: Literal[
+        "conservative",
+        "balanced",
+        "aggressive"
+    ] = "balanced",
+
+    db: Session = Depends(get_db),
+
+    current_user: User = Depends(get_current_user)
+
+):
+
+    try:
+
+        # 1. Reuse existing validated portfolio data
+
+        optimizer, tickers, returns, data = (
+
+            _prepare_portfolio_optimizer(
+
+                portfolio_id=portfolio_id,
+
+                db=db,
+
+                current_user=current_user
+
+            )
+
+        )
+
+        # 2. Prepare display-friendly ticker labels
+
+        labels = [
+
+            ticker.removesuffix(".NS")
+
+            for ticker in tickers
+
+        ]
+
+        # 3. Identify sector classifications
+
+        sectors = [
+
+            get_sector(
+                ticker.removesuffix(".NS")
+            )
+
+            if ticker.endswith(".NS")
+
+            else "Unknown"
+
+            for ticker in tickers
+
+        ]
+
+        # 4. Initialise the utility-based agent
+
+        agent = UtilityPortfolioAgent(
+
+            optimizer=optimizer,
+
+            tickers=labels,
+
+            sectors=sectors,
+
+            profile=profile
+
+        )
+
+        # 5. Evaluate alternatives and select an action
+
+        result = agent.decide()
+
+        # 6. Attach portfolio and data information
+
+        result["portfolio_id"] = portfolio_id
+
+        result["observations"] = len(returns)
+
+        result["data_as_of"] = (
+
+            data.index[-1].strftime("%Y-%m-%d")
+
+        )
+
+        result["message"] = (
+
+            "Utility-based portfolio scenario "
+
+            "evaluation completed successfully."
+
+        )
+
+        return result
+
+    except HTTPException:
+        raise
+
+    except ValueError as e:
+
+        raise HTTPException(
+
+            status_code=400,
+
+            detail=str(e)
+
+        )
+
+    except Exception:
+
+        traceback.print_exc()
+
+        raise HTTPException(
+
+            status_code=503,
+
+            detail=(
+
+                "Portfolio decision evaluation failed. "
+
+                "Please check market data availability."
+
+            )
+
+        )
 
 @router.get("/search/{query}")
 def search_stocks(query: str):
@@ -397,7 +1070,13 @@ def get_portfolio_history(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    holdings = db.query(Holding).filter(Holding.portfolio_id == portfolio_id).all()
+    verify_portfolio_ownership(
+        portfolio_id, db, current_user
+    )
+
+    holdings = db.query(Holding).filter(
+        Holding.portfolio_id == portfolio_id
+    ).all()
     if not holdings:
         raise HTTPException(status_code=400, detail="No holdings found")
 
@@ -438,8 +1117,9 @@ def get_portfolio_history(
             "invested": round(invested, 2),
             "current": history[-1]["value"] if history else invested
         }
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail="Unable to retrieve portfolio history")
 
 @router.get("/riskscore/{portfolio_id}")
 def get_risk_score(
@@ -447,6 +1127,10 @@ def get_risk_score(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    verify_portfolio_ownership(
+        portfolio_id, db, current_user
+    )
+
     holdings = db.query(Holding).filter(Holding.portfolio_id == portfolio_id).all()
     if not holdings:
         raise HTTPException(status_code=400, detail="No holdings found")
@@ -544,8 +1228,9 @@ def get_risk_score(
                 "Market Sensitivity": scores['beta'],
             }
         }
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail="Unable to calculate portfolio risk score")
 
 @router.get("/health/{portfolio_id}")
 def get_portfolio_health(
@@ -553,6 +1238,10 @@ def get_portfolio_health(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    verify_portfolio_ownership(
+        portfolio_id, db, current_user
+    )
+
     holdings = db.query(Holding).filter(
         Holding.portfolio_id == portfolio_id
     ).all()
@@ -734,6 +1423,10 @@ def get_benchmark_comparison(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    verify_portfolio_ownership(
+        portfolio_id, db, current_user
+    )
+
     holdings = db.query(Holding).filter(Holding.portfolio_id == portfolio_id).all()
     if not holdings:
         raise HTTPException(status_code=400, detail="No holdings found")
@@ -822,11 +1515,16 @@ def get_benchmark_comparison(
             "outperformed": alpha > 0
         }
         
-    except Exception as e:
-        # This will output the exact failing traceback line to your terminal console logs
-        import traceback
+    except HTTPException:
+        raise
+
+    except Exception:
         traceback.print_exc()
-        raise HTTPException(status_code=500, detail=str(e))
+
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to calculate benchmark comparison"
+        )
 
 
 # Load the official Chronos pipeline once on startup
@@ -932,9 +1630,9 @@ def get_chronos2_forecast(ticker: str):
 
     except HTTPException:
         raise
-    except Exception as e:
+    except Exception:
         traceback.print_exc()
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Unable to generate stock forecast")
         
 @router.get("/{ticker}")
 def get_stock(ticker: str):
@@ -991,8 +1689,8 @@ def get_stock(ticker: str):
 
     except HTTPException:
         raise
-    except Exception as e:
+    except Exception:
         raise HTTPException(
             status_code=400,
-            detail=f"Could not fetch data for {clean_ticker}: {str(e)}"
+            detail=f"Could not fetch data for {clean_ticker}"
         )

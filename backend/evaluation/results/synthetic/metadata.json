@@ -1,0 +1,47 @@
+{
+  "mode": "synthetic",
+  "tickers": [
+    "INFY",
+    "HDFCBANK",
+    "ICICIBANK",
+    "ITC",
+    "RELIANCE"
+  ],
+  "current_weights": [
+    0.26,
+    0.3,
+    0.31,
+    0.04,
+    0.09
+  ],
+  "train_start": "2024-01-01",
+  "train_end": "2025-05-02",
+  "test_start": "2025-05-05",
+  "test_end": "2025-11-28",
+  "train_observations": 350,
+  "test_observations": 150,
+  "seeds": [
+    42,
+    43,
+    44,
+    45,
+    46
+  ],
+  "population_size": 50,
+  "generations": 100,
+  "annual_risk_free_rate": 0.06,
+  "base_mutation_rate": 0.1,
+  "expert_cases": 21,
+  "all_expert_cases_passed": true,
+  "candidate_cap": 0.4,
+  "fitness_evaluations": 5050,
+  "limitations": [
+    "Sample portfolio weights, not actual account holdings.",
+    "Synthetic runs are software validation, not market evidence.",
+    "Holdout measures fixed-weight daily return series, not buy-and-hold.",
+    "Costs, taxation and trading slippage not modeled.",
+    "One fixed asset universe and historical split; no future performance claims.",
+    "Expert tests verify specified rules, not predictive financial accuracy.",
+    "Utility is candidate-relative and profiles are illustrative."
+  ]
+}

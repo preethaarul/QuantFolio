@@ -64,7 +64,7 @@ function ForecastTab({ holdings }: { holdings: Holding[] }) {
   if (!holdings.length) {
     return (
       <div className="rounded-2xl border border-slate-700/60 bg-slate-900/50 p-8 text-center text-slate-400">
-        Add holdings to track Real-Time ML Price Forecasts.
+        Add holdings to view stock forecasts.
       </div>
     );
   }
@@ -73,14 +73,15 @@ function ForecastTab({ holdings }: { holdings: Holding[] }) {
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between rounded-2xl border border-slate-700/60 bg-slate-900/50 p-5 backdrop-blur-md">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-            </span>
-            <span className="text-sm font-medium text-slate-200">Live Real-Time Asset Stream</span>
+          <div className="text-sm font-medium text-slate-200">
+            30-Day Price Forecast
           </div>
-          <div className="text-xs text-slate-400">Active Monte Carlo simulation synced with live market ticks {lastSync && `(Last Sync: ${lastSync})`}</div>
+
+          {lastSync && (
+            <div className="text-xs text-slate-500 mt-1">
+              Last updated: {lastSync}
+            </div>
+          )}
         </div>
         <select
           value={selectedTicker}
@@ -98,17 +99,17 @@ function ForecastTab({ holdings }: { holdings: Holding[] }) {
       {loading && !forecastData ? (
         <div className="rounded-2xl border border-slate-700/60 bg-slate-900/50 p-12 text-center text-slate-400">
           <div className="mx-auto mb-3 h-6 w-6 animate-spin rounded-full border-2 border-cyan-400 border-t-transparent" />
-          Connecting to Real-Time Feed for {selectedTicker}...
+          Generating forecast for{selectedTicker}...
         </div>
       ) : forecastData ? (
         <div className="flex flex-col gap-6 rounded-2xl border border-slate-700/60 bg-slate-900/50 p-6">
           <div className="flex items-center justify-between">
             <div>
-              <div className="text-xl font-bold text-white">{forecastData.ticker} Real-Time 30-Day Outlook</div>
-              <div className="mt-1 text-xs text-slate-400">Live Market Price: <span className="text-cyan-400 font-semibold">₹{forecastData.current_price}</span></div>
+              <div className="text-xl font-bold text-white">{forecastData.ticker} 30-Day Outlook</div>
+              <div className="mt-1 text-xs text-slate-400">Reference Price: <span className="text-cyan-400 font-semibold">₹{forecastData.current_price}</span></div>
             </div>
             <div className="text-right">
-              <div className="text-xs text-slate-400">Expected 30D Return</div>
+              <div className="text-xs text-slate-400">Projected 30-Day Return</div>
               <div className={`text-lg font-bold ${forecastData.expected_return_pct >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                 {forecastData.expected_return_pct >= 0 ? '+' : ''}{forecastData.expected_return_pct}%
               </div>
@@ -118,12 +119,12 @@ function ForecastTab({ holdings }: { holdings: Holding[] }) {
         <ResponsiveContainer width="100%" height={280} minWidth={100} minHeight={240}>
         <LineChart data={chartData}>
           <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-          <XAxis dataKey="date" tick={{ fontSize: 10, fill: '#94a3b8' }} />
+          <XAxis dataKey="date" tick={{ fontSize: 10, fill: '#94a3b8' }} interval={4}/>
           <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} domain={['auto', 'auto']} />
           <Tooltip 
             formatter={(v: any, name: any) => [
               `₹${v}`, 
-              name === 'upper' ? 'Upper Bound' : name === 'lower' ? 'Lower Bound' : 'Mean Path'
+              name === 'upper' ? 'Upper Bound' : name === 'lower' ? 'Lower Bound' : 'Predicted Price'
             ]} 
             contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '8px', fontSize: '12px', color: '#f8fafc' }}
             labelStyle={{ color: '#38bdf8', fontWeight: 'bold', marginBottom: '4px' }}
@@ -140,12 +141,12 @@ function ForecastTab({ holdings }: { holdings: Holding[] }) {
       </ResponsiveContainer>
 
           <div className="flex flex-wrap items-center justify-center gap-6 text-xs text-slate-400">
-            <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-emerald-400" />Upper Confidence Bound</div>
-            <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-rose-400" />Lower Confidence Bound</div>
-            <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-cyan-400" />Live Mean Forecast Path</div>
+            <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-emerald-400" />Upper Estimate</div>
+            <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-rose-400" />Lower Estimate</div>
+            <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-cyan-400" />Predicted Price</div>
           </div>
           <div className="text-[11px] text-slate-400 bg-slate-800/40 px-3 py-2 rounded-lg border border-slate-700/30 leading-relaxed">
-                <span className="text-cyan-400 font-semibold">Note:</span> Forecasts reflect statistical confidence paths based on recent market behavior and do not guarantee future returns.
+                <span className="text-cyan-400 font-semibold">Note:</span> Model-generated estimates based on market data. Actual prices may fall outside the estimated range.
               </div>
         </div>
       ) : null}
@@ -212,7 +213,7 @@ function NewsTab({ holdings }: { holdings: Holding[] }) {
         <div className="mb-4 flex justify-center"><Newspaper className="h-10 w-10 text-slate-400" /></div>
         <div className="mb-2 font-medium text-slate-200">News Sentiment Analysis</div>
         <div className="mx-auto mb-6 max-w-sm text-sm text-slate-400">
-          Fetch latest news for each holding and flag negative signals before they hit your returns.
+          Analyse recent news and view sentiment for each holding.
         </div>
         <button
           onClick={fetchAllNews}
@@ -228,34 +229,92 @@ function NewsTab({ holdings }: { holdings: Holding[] }) {
   return (
     <div className="flex flex-col gap-4">
       {Object.entries(news).map(([ticker, data]) => (
-        <div key={ticker} className="rounded-2xl border border-slate-700/60 bg-slate-900/50 p-5 transition hover:bg-slate-900/60">
-          <div className="mb-4 flex items-center justify-between">
-            <div className="font-medium text-slate-200">{ticker}</div>
-            <span className={`flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium ${sentimentColor[data.sentiment]}`}>
-              {sentimentIcon[data.sentiment]} {data.sentiment.toUpperCase()}
+
+  <details
+    key={ticker}
+    className="rounded-2xl border border-slate-700/60 bg-slate-900/50 p-5"
+  >
+
+    <summary className="cursor-pointer select-none">
+
+      <span className="inline-flex w-[95%] items-center justify-between gap-3 align-middle">
+
+        <span>
+
+          <span className="block font-medium text-slate-200">
+            {ticker}
+          </span>
+
+          <span className="block text-xs text-slate-400 mt-1">
+            {data.articles?.length ?? 0} articles analysed
+          </span>
+
+        </span>
+
+        <span className={`flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium ${
+          sentimentColor[data.sentiment] ??
+          'bg-slate-800 text-slate-400'
+        }`}>
+
+          {sentimentIcon[data.sentiment]}
+          {(data.sentiment ?? 'unknown').toUpperCase()}
+
+        </span>
+
+      </span>
+
+    </summary>
+
+    <div className="flex flex-col gap-2 mt-4 pt-3 border-t border-slate-700/40">
+
+      {data.articles?.length > 0 ? (
+
+        data.articles.map((a: any, i: number) => (
+
+          <a
+            key={i}
+            href={a.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-start gap-3 rounded-lg p-3 transition hover:bg-slate-800/40"
+          >
+
+            <span className={`mt-0.5 flex-shrink-0 rounded-full px-2 py-0.5 text-xs ${
+              sentimentColor[a.sentiment] ??
+              'bg-slate-800 text-slate-400'
+            }`}>
+              {a.sentiment ?? 'unknown'}
             </span>
-          </div>
-          <div className="flex flex-col gap-2">
-            {data.articles?.map((a: any, i: number) => (
-              <a
-                key={i}
-                href={a.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-start gap-3 rounded-lg p-3 transition hover:bg-slate-800/40"
-              >
-                <span className={`mt-0.5 flex-shrink-0 rounded-full px-2 py-0.5 text-xs ${sentimentColor[a.sentiment]}`}>
-                  {a.sentiment}
-                </span>
-                <div>
-                  <div className="text-sm leading-snug text-slate-200">{a.title}</div>
-                  <div className="mt-1 text-xs text-slate-400">{a.source} · {a.published}</div>
-                </div>
-              </a>
-            ))}
-          </div>
-        </div>
-      ))}
+
+            <div>
+
+              <div className="text-sm leading-snug text-slate-200">
+                {a.title}
+              </div>
+
+              <div className="mt-1 text-xs text-slate-400">
+                {a.source} · {a.published}
+              </div>
+
+            </div>
+
+          </a>
+
+        ))
+
+      ) : (
+
+        <p className="text-sm text-slate-400">
+          No articles available.
+        </p>
+
+      )}
+
+    </div>
+
+  </details>
+
+))}
       <button onClick={() => setFetched(false)} className="flex items-center justify-center gap-2 text-center text-xs text-slate-400 transition hover:text-slate-300">
         <RotateCcw className="h-3.5 w-3.5" /> Refresh news
       </button>
@@ -267,9 +326,9 @@ export default function AIInsightsPage({ holdings, lastUpdate }: AIInsightsPageP
   const [activeTab, setActiveTab] = useState<'forecast' | 'sentiment'>('forecast');
 
   const tabs = [
-    { id: 'forecast' as const, label: 'ML Price Forecast', icon: TrendingUp },
-    { id: 'sentiment' as const, label: 'News & Market Sentiment', icon: Newspaper },
-  ];
+  { id: 'forecast' as const, label: 'Price Forecast', icon: TrendingUp },
+  { id: 'sentiment' as const, label: 'News Sentiment', icon: Newspaper },
+];
 
   return (
     <div className="flex flex-col gap-6">

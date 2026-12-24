@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { BarChart3, Bot, Newspaper, RefreshCw, Target, Trophy } from 'lucide-react';
+import {BarChart3,Bot,Newspaper,RefreshCw,Brain,ShieldCheck} from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import './Landing.css';
 
@@ -25,16 +25,6 @@ export default function Landing() {
   const [showcaseGaugeOffset, setShowcaseGaugeOffset] = useState(251); // initial max stroke-dashoffset
   const [showcaseNeedleAngle, setShowcaseNeedleAngle] = useState(-90);
   const [showcaseLabelActive, setShowcaseLabelActive] = useState(false);
-  const [componentsAnimated, setComponentsAnimated] = useState(false);
-
-  // Component progress bar targets & active states
-  const [componentVals, setComponentVals] = useState({
-    sharpe: 0,
-    volatility: 0,
-    diversification: 0,
-    sector: 0,
-    beta: 0
-  });
 
   // How It Works: Interactive Demo State
   const [demoStep, setDemoStep] = useState(1);
@@ -50,11 +40,10 @@ export default function Landing() {
   const [sliderInfy, setSliderInfy] = useState(25);
   const [sliderTcs, setSliderTcs] = useState(33);
   const [sliderHdfc, setSliderHdfc] = useState(42);
-  const [simulatedSharpe, setSimulatedSharpe] = useState(1.12);
+  const [simulatedSharpe, setSimulatedSharpe] = useState(1.57);
 
   // Refs for Scroll Observation
   const showcaseRef = useRef<HTMLDivElement>(null);
-  const componentsRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   // Helper function to animate numeric values in state
@@ -206,23 +195,12 @@ export default function Landing() {
             animateValue(setShowcaseScore, 0, 36.3, 2000, 1);
             setTimeout(() => setShowcaseLabelActive(true), 1000);
           }
-
-          if (entry.target.classList.contains('lp-risk-components')) {
-            // Trigger component progress bars
-            setComponentsAnimated(true);
-            animateValue((val) => setComponentVals(prev => ({ ...prev, sharpe: val as number })), 0, 0, 1800);
-            animateValue((val) => setComponentVals(prev => ({ ...prev, volatility: val as number })), 0, 65, 1800);
-            animateValue((val) => setComponentVals(prev => ({ ...prev, diversification: val as number })), 0, 20, 1800);
-            animateValue((val) => setComponentVals(prev => ({ ...prev, sector: val as number })), 0, 42, 1800);
-            animateValue((val) => setComponentVals(prev => ({ ...prev, beta: val as number })), 0, 98, 1800);
-          }
         }
       });
     }, observerOptions);
 
     generalElements.forEach(el => observer.observe(el));
     if (showcaseRef.current) observer.observe(showcaseRef.current);
-    if (componentsRef.current) observer.observe(componentsRef.current);
 
     return () => {
       observer.disconnect();
@@ -272,6 +250,18 @@ export default function Landing() {
 
     setSimulatedSharpe(parseFloat(calculated.toFixed(2)));
   };
+  const demoWeightTotal =
+  sliderInfy + sliderTcs + sliderHdfc;
+
+const formatDemoWeight = (value: number) => {
+
+  if (demoWeightTotal === 0) return '0%';
+
+  return `${
+    ((value / demoWeightTotal) * 100).toFixed(1)
+  }%`;
+
+};
 
   const getSharpeColor = (val: number) => {
     if (val >= 1.5) return 'var(--lp-color-green-light)';
@@ -281,12 +271,6 @@ export default function Landing() {
 
   const toggleMobileMenu = () => {
     setMobileMenuOpen(prev => !prev);
-  };
-
-  const getBarClass = (value: number) => {
-    if (value > 70) return 'fill-green';
-    if (value >= 45) return 'fill-amber';
-    return 'fill-red';
   };
 
   return (
@@ -306,7 +290,7 @@ export default function Landing() {
           <ul className="lp-nav-links">
             <li><a href="#features">Features</a></li>
             <li><a href="#how-it-works">How It Works</a></li>
-            <li><a href="#risk-analysis">Risk Score</a></li>
+            <li><a href="#risk-analysis">Risk Analysis</a></li>
           </ul>
 
           <div className="lp-nav-cta">
@@ -331,7 +315,7 @@ export default function Landing() {
         <ul className="lp-nav-links">
           <li><a href="#features" onClick={toggleMobileMenu}>Features</a></li>
           <li><a href="#how-it-works" onClick={toggleMobileMenu}>How It Works</a></li>
-          <li><a href="#risk-analysis" onClick={toggleMobileMenu}>Risk Score</a></li>
+          <li><a href="#risk-analysis" onClick={toggleMobileMenu}>Risk Analysis</a></li>
         </ul>
         <div className="lp-nav-cta">
           <button onClick={() => { toggleMobileMenu(); navigate('/login'); }} className="lp-nav-cta-btn ghost">Log In</button>
@@ -354,11 +338,15 @@ export default function Landing() {
               AI-powered portfolio intelligence
             </div>
             <h1 className="lp-hero-title">
-              Your portfolio.<br />
-              <span className="highlight">Analysed like a fund manager.</span>
+              Beyond tracking.<br />
+              <span className="highlight">
+                Understand your portfolio.
+              </span>
             </h1>
             <p className="lp-hero-description">
-              Real-time P&L, AI-driven risk scoring, news sentiment, and what-if simulations — all in one platform built for Indian markets.
+              Analyse portfolio risks, explore alternative allocations
+              and compare investment scenarios through explainable AI.
+              Built for Indian markets.
             </p>
             <div className="lp-hero-actions">
               <button onClick={() => navigate('/register')} className="lp-btn lp-btn-primary">Get started free</button>
@@ -369,11 +357,10 @@ export default function Landing() {
           <div className="lp-hero-mockup-container">
             <div className="lp-mockup-card">
               <div className="lp-mockup-header">
-                <span className="lp-mockup-brand">My Portfolio</span>
-                <div className="lp-mockup-live">
-                  <span className="lp-mockup-live-dot"></span>
-                  Live NSE feed
-                </div>
+                <span className="lp-mockup-brand">Portfolio Overview</span>
+                <span className="lp-demo-badge">
+                  Sample portfolio
+                </span>
               </div>
 
               <div className="lp-mockup-metrics-grid">
@@ -393,10 +380,11 @@ export default function Landing() {
                   <div className="lp-mockup-gauge-container">
                     <svg viewBox="0 0 100 60" style={{ width: '100%', height: 'auto' }}>
                       <defs>
-                        <linearGradient id="mini-gauge-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-                          <stop offset="0%" stopColor="#16a34a" />
-                          <stop offset="50%" stopColor="#eab308" />
-                          <stop offset="100%" stopColor="#dc2626" />
+                        <linearGradient id="mini-gauge-grad"x1="0%"y1="0%"x2="100%"y2="0%">
+                          <stop offset="0%" stopColor="#dc2626" />
+                          <stop offset="45%" stopColor="#eab308" />
+                          <stop offset="70%" stopColor="#22c55e" />
+                          <stop offset="100%" stopColor="#16a34a" />
                         </linearGradient>
                       </defs>
                       <path d="M10 50 A40 40 0 0 1 90 50" fill="none" stroke="#334155" strokeWidth="8" strokeLinecap="round" />
@@ -465,67 +453,128 @@ export default function Landing() {
            STATS BAR
            ========================================== */}
       <div className="lp-stats-bar">
-        <div className="lp-container lp-stats-grid">
-          <div className="lp-stats-item">
-            <span className="lp-stats-val">6 months</span>
-            <span className="lp-stats-label">of NSE data</span>
+      <div className="lp-container lp-stats-grid">
+        <div className="lp-stats-item">
+          <span className="lp-stats-val">4 scenarios</span>
+          <span className="lp-stats-label">
+            Compared by the decision agent
+          </span>
+        </div>
+        <div className="lp-stats-item">
+          <span className="lp-stats-val">3 profiles</span>
+          <span className="lp-stats-label">
+            Preference-based evaluation
+          </span>
+        </div>
+        <div className="lp-stats-item">
+          <span className="lp-stats-val">NIFTY 50</span>
+          <span className="lp-stats-label">
+            Benchmark comparison
+          </span>
+        </div>
+      </div>
+    </div>
+
+      {/* ==========================================
+     FEATURES SECTION
+     ========================================== */}
+
+    <section id="features" className="lp-features-section lp-section-padding">
+      <div className="lp-container">
+        <div className="lp-section-header lp-fade-up">
+          <h2 className="lp-section-title">
+            Intelligence at every step
+          </h2>
+          <p className="lp-section-subtitle">
+            Portfolio tracking, explainable risk analysis
+            and scenario evaluation in one platform.
+          </p>
+        </div>
+        <div className="lp-features-grid">
+          {/* Genetic Algorithm */}
+          <div className="lp-feature-card lp-fade-up lp-delay-1">
+            <div className="lp-feature-icon-wrapper">
+              <RefreshCw className="h-6 w-6" />
+            </div>
+            <h3 className="lp-feature-title">
+              AI Portfolio Optimisation
+            </h3>
+            <p className="lp-feature-desc">
+              Explore alternative allocations using
+              Genetic Algorithms and historical market data.
+            </p>
           </div>
-          <div className="lp-stats-item">
-            <span className="lp-stats-val">5 risk metrics</span>
-            <span className="lp-stats-label">computed</span>
+          {/* Forward-Chaining Expert System */}
+          <div className="lp-feature-card lp-fade-up lp-delay-2">
+            <div className="lp-feature-icon-wrapper">
+              <ShieldCheck className="h-6 w-6" />
+            </div>
+            <h3 className="lp-feature-title">
+              Explainable Risk Assessment
+            </h3>
+            <p className="lp-feature-desc">
+              Identify portfolio risks and understand the
+              rules behind each conclusion.
+            </p>
+
           </div>
-          <div className="lp-stats-item">
-            <span className="lp-stats-val">Real-time</span>
-            <span className="lp-stats-label">NIFTY 50 benchmark</span>
+
+          {/* Utility-Based Agent */}
+          <div className="lp-feature-card lp-fade-up lp-delay-3">
+            <div className="lp-feature-icon-wrapper">
+              <Brain className="h-6 w-6" />
+            </div>
+            <h3 className="lp-feature-title">
+              Intelligent Decision Agent
+            </h3>
+            <p className="lp-feature-desc">
+              Compare four simulated allocation scenarios
+              based on your evaluation preferences.
+            </p>
+          </div>
+
+          {/* Portfolio Analytics */}
+          <div className="lp-feature-card lp-fade-up lp-delay-1">
+            <div className="lp-feature-icon-wrapper">
+              <BarChart3 className="h-6 w-6" />
+            </div>
+            <h3 className="lp-feature-title">
+              Portfolio Analytics
+            </h3>
+            <p className="lp-feature-desc">
+              Track holdings, profit and loss, and
+              performance against NIFTY 50.
+            </p>
+          </div>
+          {/* Forecasting and Sentiment Analysis */}
+          <div className="lp-feature-card lp-fade-up lp-delay-2">
+            <div className="lp-feature-icon-wrapper">
+              <Newspaper className="h-6 w-6" />
+            </div>
+            <h3 className="lp-feature-title">
+              Market Intelligence
+            </h3>
+            <p className="lp-feature-desc">
+              Explore stock price forecasts and news
+              sentiment for your holdings.
+            </p>
+          </div>
+          {/* AI Assistant */}
+          <div className="lp-feature-card lp-fade-up lp-delay-3">
+            <div className="lp-feature-icon-wrapper">
+              <Bot className="h-6 w-6" />
+            </div>
+            <h3 className="lp-feature-title">
+              QuantAI Assistant
+            </h3>
+            <p className="lp-feature-desc">
+              Ask natural-language questions about portfolio
+              performance, holdings and risks.
+            </p>
           </div>
         </div>
       </div>
-
-      {/* ==========================================
-           FEATURES SECTION
-           ========================================== */}
-      <section id="features" className="lp-features-section lp-section-padding">
-        <div className="lp-container">
-          <div className="lp-section-header lp-fade-up">
-            <span className="lp-section-tagline">Comprehensive Analytics</span>
-            <h2 className="lp-section-title">Everything a fund manager uses. Built for you.</h2>
-            <p className="lp-section-subtitle">Professional-grade indicators simplified into actionable insights, helping you navigate market volatility.</p>
-          </div>
-
-          <div className="lp-features-grid">
-            <div className="lp-feature-card lp-fade-up lp-delay-1">
-              <div className="lp-feature-icon-wrapper"><BarChart3 className="h-6 w-6" /></div>
-              <h3 className="lp-feature-title">Live P&L Tracking</h3>
-              <p className="lp-feature-desc">Real NSE prices. See your actual gains and losses updated live with zero lag.</p>
-            </div>
-            <div className="lp-feature-card lp-fade-up lp-delay-2">
-              <div className="lp-feature-icon-wrapper"><Target className="h-6 w-6" /></div>
-              <h3 className="lp-feature-title">Portfolio Risk Score</h3>
-              <p className="lp-feature-desc">A single 0-100 score built from Sharpe ratio, beta, VaR, and sector concentration metrics.</p>
-            </div>
-            <div className="lp-feature-card lp-fade-up lp-delay-3">
-              <div className="lp-feature-icon-wrapper"><Bot className="h-6 w-6" /></div>
-              <h3 className="lp-feature-title">AI Advisor</h3>
-              <p className="lp-feature-desc">Get 3 personalised rebalancing recommendations based on your actual holdings and goals.</p>
-            </div>
-            <div className="lp-feature-card lp-fade-up lp-delay-1">
-              <div className="lp-feature-icon-wrapper"><Newspaper className="h-6 w-6" /></div>
-              <h3 className="lp-feature-title">News Sentiment</h3>
-              <p className="lp-feature-desc">Latest headlines for every holding, automatically scored positive or negative by Gemini.</p>
-            </div>
-            <div className="lp-feature-card lp-fade-up lp-delay-2">
-              <div className="lp-feature-icon-wrapper"><RefreshCw className="h-6 w-6" /></div>
-              <h3 className="lp-feature-title">What-if Simulator</h3>
-              <p className="lp-feature-desc">Drag sliders to rebalance and instantly see how Sharpe ratio changes before submitting trades.</p>
-            </div>
-            <div className="lp-feature-card lp-fade-up lp-delay-3">
-              <div className="lp-feature-icon-wrapper"><Trophy className="h-6 w-6" /></div>
-              <h3 className="lp-feature-title">vs NIFTY 50</h3>
-              <p className="lp-feature-desc">See your alpha. Plot your portfolio performance against India's benchmark index.</p>
-            </div>
-          </div>
-        </div>
-      </section>
+    </section>
 
       {/* ==========================================
            HOW IT WORKS SECTION
@@ -533,9 +582,13 @@ export default function Landing() {
       <section id="how-it-works" className="lp-how-it-works-section lp-section-padding">
         <div className="lp-container">
           <div className="lp-section-header lp-fade-up">
-            <span className="lp-section-tagline">Seamless Workflow</span>
-            <h2 className="lp-section-title">Analyse your holdings in seconds</h2>
-            <p className="lp-section-subtitle">No broker connection required. Maintain complete privacy over your financial data.</p>
+            <h2 className="lp-section-title">
+              From holdings to insights
+            </h2>
+            <p className="lp-section-subtitle">
+              Explore the interactive demo.
+              No broker connection required.
+            </p>
           </div>
 
           <div className="lp-how-grid">
@@ -547,23 +600,23 @@ export default function Landing() {
                   <div className="lp-step-badge">1</div>
                   <div className="lp-step-content">
                     <h3 className="lp-step-title">Add your holdings</h3>
-                    <p className="lp-step-desc">Enter ticker symbols (e.g. RELIANCE, TCS), quantities, and average buy price securely.</p>
+                    <p className="lp-step-desc">Enter stock symbols, quantities and average purchase prices.</p>
                   </div>
                 </div>
 
                 <div className={`lp-step-item ${demoStep === 2 ? 'active' : ''}`} onClick={() => setDemoStep(2)}>
                   <div className="lp-step-badge">2</div>
                   <div className="lp-step-content">
-                    <h3 className="lp-step-title">Get instant analysis</h3>
-                    <p className="lp-step-desc">AI computes risk score, Sharpe ratio, Value-at-Risk (VaR), and sector concentrations.</p>
+                    <h3 className="lp-step-title">Understand your risks</h3>
+                    <p className="lp-step-desc">Explore portfolio risk metrics and explainable rule-based assessments.</p>
                   </div>
                 </div>
 
                 <div className={`lp-step-item ${demoStep === 3 ? 'active' : ''}`} onClick={() => setDemoStep(3)}>
                   <div className="lp-step-badge">3</div>
                   <div className="lp-step-content">
-                    <h3 className="lp-step-title">Make smarter decisions</h3>
-                    <p className="lp-step-desc">Use the interactive what-if simulator and AI advice to optimize and rebalance weights.</p>
+                    <h3 className="lp-step-title">Compare portfolio scenarios</h3>
+                    <p className="lp-step-desc">Explore allocation changes with manual simulation, AI optimisation and the intelligent decision agent.</p>
                   </div>
                 </div>
               </div>
@@ -585,11 +638,14 @@ export default function Landing() {
                     {demoStep === 1
                       ? 'Step 1: Input holdings'
                       : demoStep === 2
-                      ? 'Step 2: Instant risk score'
+                      ? 'Step 2: Example risk analysis'
                       : 'Step 3: What-if simulator'}
                   </span>
-                  <span className="lp-mockup-live">Live Simulator</span>
+                  <span className="lp-demo-badge">Interactive demo</span>
                 </div>
+                
+                <p className="lp-sample-note">Illustrative inputs and results.
+                 Sign in to analyse your portfolio using historical market data.</p>
 
                 <div className="lp-demo-content-slot">
                   {/* Step 1 Slide */}
@@ -634,7 +690,7 @@ export default function Landing() {
 
                     <div className="lp-demo-action-row">
                       <button className="lp-btn lp-btn-dark" style={{ padding: '0.5rem 1rem', fontSize: '0.8125rem' }} onClick={() => setDemoStep(2)}>
-                        Analyze Portfolio →
+                        View example analysis →
                       </button>
                     </div>
                   </div>
@@ -690,9 +746,18 @@ export default function Landing() {
                   <div className={`lp-demo-slide ${demoStep === 3 ? 'active' : ''}`}>
                     <div className="lp-simulator-card">
                       <div className="lp-simulator-sharpe-row">
-                        <span>Simulated Sharpe Ratio</span>
-                        <span className="lp-sim-sharpe-num" style={{ color: getSharpeColor(simulatedSharpe) }}>
-                          {simulatedSharpe.toFixed(2)}
+                        <span>Illustrative Scenario Score</span>
+                        <span
+                          className="lp-sim-sharpe-num"
+                          style={{
+                            color: demoWeightTotal > 0
+                              ? getSharpeColor(simulatedSharpe)
+                              : 'var(--lp-color-gray-400)'
+                          }}
+                        >
+                          {demoWeightTotal > 0
+                            ? simulatedSharpe.toFixed(2)
+                            : '—'}
                         </span>
                       </div>
 
@@ -700,7 +765,7 @@ export default function Landing() {
                         <div className="lp-sim-slider-row">
                           <div className="lp-sim-slider-label">
                             <span>INFY (IT)</span>
-                            <span>{sliderInfy}%</span>
+                            <span>{formatDemoWeight(sliderInfy)}</span>
                           </div>
                           <input
                             type="range"
@@ -714,7 +779,7 @@ export default function Landing() {
                         <div className="lp-sim-slider-row">
                           <div className="lp-sim-slider-label">
                             <span>TCS (IT)</span>
-                            <span>{sliderTcs}%</span>
+                            <span>{formatDemoWeight(sliderTcs)}</span>
                           </div>
                           <input
                             type="range"
@@ -728,7 +793,7 @@ export default function Landing() {
                         <div className="lp-sim-slider-row">
                           <div className="lp-sim-slider-label">
                             <span>HDFCBANK (Financials)</span>
-                            <span>{sliderHdfc}%</span>
+                            <span>{formatDemoWeight(sliderHdfc)}</span>
                           </div>
                           <input
                             type="range"
@@ -742,9 +807,14 @@ export default function Landing() {
                       </div>
 
                       <div className="lp-advisor-tip-box">
-                        <span style={{ fontWeight: 700 }}>💡 AI Rebalancing Tip:</span>
                         <span>
-                          IT sector concentration is {sliderInfy + sliderTcs}%. Increase allocation to HDFCBANK to optimize Sharpe.
+                          Illustrative IT sector exposure:
+                          <strong>
+                            {' '}{formatDemoWeight(sliderInfy + sliderTcs)}
+                          </strong>.
+                          Sign in to evaluate actual portfolio scenarios
+                          using historical volatility, correlations
+                          and risk indicators.
                         </span>
                       </div>
                     </div>
@@ -774,9 +844,17 @@ export default function Landing() {
           <div className="lp-risk-grid">
             <div className="lp-risk-left lp-fade-up">
               <span className="lp-section-tagline" style={{ color: 'var(--lp-color-primary-light)' }}>Deep Risk Intelligence</span>
-              <h2 className="lp-risk-title">Know your risk.<br />Before the market tells you.</h2>
+              <h2 className="lp-risk-title">
+                Understand your risks.<br />
+                Know the reasoning.
+              </h2>
+
               <p className="lp-risk-desc">
-                Quantfolio runs historical covariance matrix mathematics and monte-carlo scenarios against your holdings to calculate real structural risks.
+                Quantfolio combines historical portfolio metrics
+                with a forward-chaining expert system to identify
+                concentration, volatility and diversification risks.
+
+                Explore the evidence behind each assessment.
               </p>
               <button onClick={() => navigate('/register')} className="lp-btn lp-btn-primary">Start analysing free</button>
             </div>
@@ -786,10 +864,10 @@ export default function Landing() {
                 <svg className="lp-gauge-svg" viewBox="0 0 200 120">
                   <defs>
                     <linearGradient id="gauge-gradient-react" x1="0%" y1="0%" x2="100%" y2="0%">
-                      <stop offset="0%" stopColor="#16a34a" />
-                      <stop offset="35%" stopColor="#22c55e" />
-                      <stop offset="70%" stopColor="#eab308" />
-                      <stop offset="100%" stopColor="#dc2626" />
+                      <stop offset="0%" stopColor="#dc2626" />
+                      <stop offset="45%" stopColor="#eab308" />
+                      <stop offset="70%" stopColor="#22c55e" />
+                      <stop offset="100%" stopColor="#16a34a" />
                     </linearGradient>
                   </defs>
                   {/* Track */}
@@ -828,93 +906,15 @@ export default function Landing() {
 
                 <div className="lp-gauge-score-value">{showcaseScore}</div>
                 <div className={`lp-gauge-score-label ${showcaseLabelActive ? 'active' : ''}`}>High Risk</div>
+                <p className="lp-sample-note lp-sample-note-center">
+                  Example risk score.
+                  Higher scores indicate lower assessed risk.
+                </p>
               </div>
             </div>
           </div>
 
-          {/* Component Bars */}
-          <div className="lp-risk-components" ref={componentsRef}>
-            <div className="lp-component-bar-container">
-              <div className="lp-component-label-row">
-                <span>Sharpe Ratio Quality</span>
-                <span>{componentVals.sharpe}%</span>
-              </div>
-              <div className="lp-component-bar-bg">
-                <div
-                  className={`lp-component-bar-fill ${getBarClass(componentVals.sharpe)}`}
-                  style={{ width: `${componentsAnimated ? componentVals.sharpe : 0}%` }}
-                ></div>
-              </div>
-            </div>
-
-            <div className="lp-component-bar-container">
-              <div className="lp-component-label-row">
-                <span>Volatility Suppression</span>
-                <span>{componentVals.volatility}%</span>
-              </div>
-              <div className="lp-component-bar-bg">
-                <div
-                  className={`lp-component-bar-fill ${getBarClass(componentVals.volatility)}`}
-                  style={{ width: `${componentsAnimated ? componentVals.volatility : 0}%` }}
-                ></div>
-              </div>
-            </div>
-
-            <div className="lp-component-bar-container">
-              <div className="lp-component-label-row">
-                <span>Diversification Index</span>
-                <span>{componentVals.diversification}%</span>
-              </div>
-              <div className="lp-component-bar-bg">
-                <div
-                  className={`lp-component-bar-fill ${getBarClass(componentVals.diversification)}`}
-                  style={{ width: `${componentsAnimated ? componentVals.diversification : 0}%` }}
-                ></div>
-              </div>
-            </div>
-
-            <div className="lp-component-bar-container">
-              <div className="lp-component-label-row">
-                <span>Sector Balance</span>
-                <span>{componentVals.sector}%</span>
-              </div>
-              <div className="lp-component-bar-bg">
-                <div
-                  className={`lp-component-bar-fill ${getBarClass(componentVals.sector)}`}
-                  style={{ width: `${componentsAnimated ? componentVals.sector : 0}%` }}
-                ></div>
-              </div>
-            </div>
-
-            <div className="lp-component-bar-container">
-              <div className="lp-component-label-row">
-                <span>Market Sensitivity (Beta)</span>
-                <span>{componentVals.beta}%</span>
-              </div>
-              <div className="lp-component-bar-bg">
-                <div
-                  className={`lp-component-bar-fill ${getBarClass(componentVals.beta)}`}
-                  style={{ width: `${componentsAnimated ? componentVals.beta : 0}%` }}
-                ></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ==========================================
-           SOCIAL PROOF / CREDIBILITY BAR
-           ========================================== */}
-      <section className="lp-social-proof-bar">
-        <div className="lp-container">
-          <div className="lp-social-proof-title">Built with industry-grade infrastructure</div>
-          <div className="lp-social-proof-grid">
-            <div className="lp-social-badge">FastAPI</div>
-            <div className="lp-social-badge">React</div>
-            <div className="lp-social-badge">PostgreSQL</div>
-            <div className="lp-social-badge">Yahoo Finance</div>
-            <div className="lp-social-badge">NewsAPI</div>
-          </div>
+          
         </div>
       </section>
 
@@ -924,7 +924,7 @@ export default function Landing() {
       <section className="lp-final-cta-section lp-section-padding">
         <div className="lp-final-cta-glow"></div>
         <div className="lp-container lp-final-cta-content lp-fade-up">
-          <h2 className="lp-final-cta-title">Start tracking your portfolio in 2 minutes.</h2>
+          <h2 className="lp-final-cta-title">Start understanding your portfolio.</h2>
           <div className="lp-final-cta-btn-wrapper">
             <button
               onClick={() => navigate('/register')}
@@ -933,7 +933,8 @@ export default function Landing() {
               Create free account →
             </button>
           </div>
-          <p className="lp-final-cta-sub">No credit card. No broker access needed. Just your holdings.</p>
+          <p className="lp-final-cta-sub">Track your holdings, understand risks and compare
+  simulated allocation scenarios. No broker connection required.</p>
         </div>
       </section>
 
@@ -952,9 +953,14 @@ export default function Landing() {
           </div>
 
           <div className="lp-footer-copyright">
-            &copy; 2026 Quantfolio. All rights reserved.
+            <div>
+              &copy; 2026 Quantfolio. All rights reserved.
+            </div>
+            <p className="lp-footer-disclaimer">
+              Portfolio analytics and historical simulations
+              for informational purposes. No trades are executed.
+            </p>
           </div>
-
           <div className="lp-footer-right">
             <div className="lp-footer-credits" style={{ marginBottom: '0.5rem', textAlign: 'right', fontSize: '0.8125rem' }}>
               by <span className="lp-accent" style={{ color: 'var(--lp-color-white)', fontWeight: 500 }}>Preetha Arul</span>
@@ -962,7 +968,7 @@ export default function Landing() {
             <ul className="lp-footer-links">
               <li><a href="#features">Features</a></li>
               <li><a href="#how-it-works">How it Works</a></li>
-              <li><a href="#risk-analysis">Risk Score</a></li>
+              <li><a href="#risk-analysis">Risk Analysis</a></li>
             </ul>
           </div>
         </div>

@@ -1,12 +1,50 @@
-from pydantic import BaseModel
+from pydantic import (
+    BaseModel,
+    Field,
+    StringConstraints,
+    field_validator
+)
 from datetime import datetime
-from typing import List, Optional
+from typing import Annotated, List, Optional
+
+
+NonBlankString = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        min_length=1
+    )
+]
+
 
 class HoldingCreate(BaseModel):
-    ticker: str
+    ticker: NonBlankString
     company_name: Optional[str] = None
-    quantity: float
-    buy_price: float
+
+    quantity: float = Field(
+        gt=0,
+        allow_inf_nan=False
+    )
+
+    buy_price: float = Field(
+        gt=0,
+        allow_inf_nan=False
+    )
+
+    @field_validator(
+        "quantity",
+        "buy_price",
+        mode="before"
+    )
+    @classmethod
+    def reject_boolean(cls, value):
+        if isinstance(value, bool):
+            raise ValueError(
+                "Expected a positive number"
+            )
+
+        return value
+
 
 class HoldingResponse(BaseModel):
     id: int
@@ -19,14 +57,19 @@ class HoldingResponse(BaseModel):
     class Config:
         from_attributes = True
 
+
 class PortfolioCreate(BaseModel):
-    name: str
+    name: NonBlankString
+
 
 class PortfolioResponse(BaseModel):
     id: int
     name: str
     created_at: datetime
-    holdings: List[HoldingResponse] = []
+
+    holdings: List[HoldingResponse] = Field(
+        default_factory=list
+    )
 
     class Config:
         from_attributes = True

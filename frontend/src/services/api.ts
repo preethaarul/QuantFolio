@@ -79,6 +79,193 @@ export const getPortfolioHealth = (portfolioId: number) => API.get(`/api/stocks/
 export const whatIfSimulation = (portfolioId: number, adjustments: Record<string, number>) =>
   API.post(`/api/stocks/whatif/${portfolioId}`, adjustments);
 
+
+// --- Genetic Algorithm Portfolio Optimisation ---
+
+export interface PortfolioOptimizationResult {
+  algorithm: string;
+  portfolio_id: number;
+
+  current_allocation: Record<string, number>;
+  optimized_allocation: Record<string, number>;
+
+  current_sharpe: number | null;
+  new_sharpe: number | null;
+
+  current_volatility: number;
+  new_volatility: number;
+
+  sharpe_change: number | null;
+  volatility_change: number;
+
+  current_annual_return: number;
+  new_annual_return: number;
+
+  equal_weight_metrics: {
+    sharpe: number | null;
+    volatility: number;
+    annual_return: number;
+  };
+
+  convergence: {
+    generation: number;
+    fitness: number;
+  }[];
+
+  population_size: number;
+  generations: number;
+  mutation_rate: number;
+  risk_free_rate: number;
+  observations: number;
+  data_as_of: string;
+  simulation_only: boolean;
+  message: string;
+}
+
+export const optimizePortfolio = (portfolioId: number) =>
+  API.post<PortfolioOptimizationResult>(
+    `/api/stocks/optimize/${portfolioId}`
+  );
+// --- Utility-Based Intelligent Portfolio Agent ---
+
+export type DecisionProfile =
+  | 'conservative'
+  | 'balanced'
+  | 'aggressive';
+
+
+export type DecisionCriterion =
+  | 'sharpe'
+  | 'volatility'
+  | 'diversification'
+  | 'annual_return';
+
+
+export interface DecisionExpertAssessment {
+
+  method: string;
+
+  knowledge_base_size: number;
+
+  observations: {
+    metric: string;
+    value: string;
+    condition: string;
+    triggered: boolean | null;
+  }[];
+
+  initial_facts: string[];
+
+  derived_facts: string[];
+
+  reasoning_trace: {
+    round: number;
+    rule_id: string;
+    premises: string[];
+    conclusion: string;
+    explanation: string;
+  }[];
+
+  inference_rounds: number;
+
+  rules_triggered: number;
+
+  status: string;
+
+  conclusion: string;
+
+  limitations: string[];
+
+}
+
+
+export interface PortfolioDecisionAction {
+
+  id: string;
+
+  name: string;
+
+  allocation: Record<string, number>;
+
+  metrics: Record<DecisionCriterion, number>;
+
+  sector_allocation: Record<string, number>;
+
+  expert_assessment: DecisionExpertAssessment;
+
+  normalized_scores: Record<DecisionCriterion, number>;
+
+  utility_contributions: Record<DecisionCriterion, number>;
+
+  utility_score: number;
+
+  rank: number;
+
+}
+
+
+export interface PortfolioDecisionResult {
+
+  agent: string;
+
+  profile: DecisionProfile;
+
+  preference_weights: Record<DecisionCriterion, number>;
+
+  selected_action: PortfolioDecisionAction;
+
+  alternative_actions: PortfolioDecisionAction[];
+
+  current_utility: number;
+
+  utility_improvement: number;
+
+  actions_evaluated: number;
+
+  normalization: string;
+
+  diversification_method: string;
+
+  max_candidate_weight_pct: number;
+
+  risk_free_rate: number;
+
+  explanation: string;
+
+  simulation_only: boolean;
+
+  limitations: string[];
+
+  portfolio_id: number;
+
+  observations: number;
+
+  data_as_of: string;
+
+  message: string;
+
+}
+
+
+export const evaluatePortfolioDecision = (
+
+  portfolioId: number,
+
+  profile: DecisionProfile = 'balanced'
+
+) =>
+
+  API.post<PortfolioDecisionResult>(
+
+    `/api/stocks/decision/${portfolioId}`,
+
+    null,
+
+    {
+      params: { profile }
+    }
+
+  );
 // --- AI Advisor & Chatbot ---
 export const sendAIChat = (portfolioId: number, message: string) =>
   API.post(`/api/ai/chat?portfolio_id=${portfolioId}`, { message });
