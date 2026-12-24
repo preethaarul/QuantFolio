@@ -1,3 +1,4 @@
+import logging
 from fastapi import APIRouter, HTTPException, Depends, Query
 from sqlalchemy.orm import Session
 from google import genai
@@ -12,7 +13,7 @@ from app.routers.stocks import get_sector
 
 
 router = APIRouter(tags=["AI Portfolio Chatbot"])
-
+logger = logging.getLogger(__name__)
 
 # ── AI Assistant System Instructions ───────────────────
 
@@ -243,11 +244,31 @@ def portfolio_chat(
         }
 
 
-    # 8. Handle external API errors safely
+     # 8. Handle external API errors safely
 
-    except Exception:
+    except Exception as exc:
 
-        print("Gemini request failed")
+        upstream_code = getattr(exc, "code", None)
+        upstream_status = getattr(exc, "status", None)
+
+        if upstream_code is None:
+            http_response = getattr(exc, "response", None)
+
+            upstream_code = getattr(
+                http_response,
+                "status_code",
+                None
+            )
+
+        logger.error(
+            "QuantAI Gemini request failed | "
+            "Exception type: %s | "
+            "Upstream code: %s | "
+            "Upstream status: %s",
+            type(exc).__name__,
+            upstream_code,
+            upstream_status
+        )
 
         raise HTTPException(
             status_code=503,
